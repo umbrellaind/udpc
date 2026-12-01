@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UDCP — Umbrella Docs & Compliance Portal</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#b91c1c" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .loader { border: 3px solid #f3f3f3; border-top: 3px solid #dc2626; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .umbrella-gradient { background: linear-gradient(135deg, #b91c1c 0%, #dc2626 55%, #991b1b 100%); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby12EBhrXxlwjRt6ESCk9fWwNfufQRiA5HFmFOOuNqtoe6BLIjgmx1Sbm3UtIPE-xD5/exec";
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+
+  <!-- UMBRELLA BRANDED TOP NAVBAR -->
+  <header class="umbrella-gradient text-white sticky top-0 z-30 shadow-md border-b-2 border-amber-400">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/10 border border-amber-300/60 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.03 2 11h9v7.5c0 .83-.67 1.5-1.5 1.5S8 19.33 8 18.5V18H6v.5C6 20.43 7.57 22 9.5 22S13 20.43 13 18.5V11h9c0-4.97-4.48-9-10-9z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-black text-white text-base sm:text-lg tracking-tight leading-none">UDCP PORTAL</h1>
+            <span class="hidden sm:inline-block text-[10px] font-extrabold bg-amber-400 text-red-950 px-2 py-0.5 rounded-full uppercase">Umbrella Healthcare</span>
+          </div>
+          <p class="text-[11px] text-amber-100/90 mt-0.5">Umbrella Docs & Compliance Portal • <em>Always and Anywhere With You</em></p>
+        </div>
+      </div>
+
+      <div id="navUserBox" class="hidden flex items-center gap-2 sm:gap-3">
+        <button id="backToAdminBtn" type="button" onclick="returnToAdminDesk()"
+          class="hidden text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-red-950 px-3 py-1.5 rounded-lg shadow transition">
+          ← Back to Desk
+        </button>
+        <span id="navRoleBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-white"></span>
+        <button type="button" onclick="logout()" class="text-xs font-bold bg-slate-950/80 hover:bg-slate-950 text-white px-3 py-1.5 rounded-lg transition">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- GLOBAL LOADER -->
+  <div id="globalLoader" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50 flex items-center justify-center">
+    <div class="bg-white px-6 py-4 rounded-2xl shadow-xl border-t-4 border-red-600 flex items-center gap-3">
+      <div class="loader"></div>
+      <span id="loaderText" class="text-sm font-bold text-slate-800">Syncing with UDCP...</span>
+    </div>
+  </div>
+
+  <!-- 1. LOGIN SCREEN -->
+  <main id="loginSection" class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="umbrella-gradient p-6 text-center text-white border-b-2 border-amber-400">
+        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-red-950 text-[11px] font-black tracking-wider uppercase mb-2">
+          Umbrella Healthcare Consultancy
+        </span>
+        <h2 class="text-2xl font-black tracking-tight">Sign In to UDCP</h2>
+        <p id="loginRedirectHint" class="text-xs text-red-100 mt-1">Umbrella Docs & Compliance Portal</p>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Hospital ID / Registered Mobile / Admin ID</label>
+          <input id="loginUserId" type="text" autocomplete="off" placeholder="e.g. HOSP-101, 9889732893, or ADMIN-UHC"
+            onkeydown="if(event.key==='Enter') handleLoginSubmit(event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm font-semibold uppercase" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Password</label>
+          <input id="loginPassword" type="password" placeholder="••••••••"
+            onkeydown="if(event.key==='Enter') handleLoginSubmit(event)"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm" />
+        </div>
+        <div id="loginError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-lg"></div>
+        <button type="button" onclick="handleLoginSubmit(event)" class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold py-3 rounded-xl shadow-md transition text-sm">
+          Access UDCP Dashboard →
+        </button>
+        <p class="text-[11px] text-center text-slate-400 pt-1">
+          Powered by <strong>Umbrella Healthcare Consultancy</strong> • Always and Anywhere With You
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- 1B. ACCESS DENIED SCREEN -->
+  <section id="accessDeniedSection" class="hidden flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border-2 border-red-300 p-6 sm:p-8 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl font-black">🔒</div>
+      <h2 class="text-xl font-black text-slate-900">Access Denied / अनुमति नहीं है</h2>
+      <p id="accessDeniedMsg" class="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
+        You are not authorized to view this hospital's records. Only the assigned Associate or Umbrella Admin/Ops team can open this link.
+      </p>
+      <div class="pt-2 flex flex-wrap justify-center gap-2">
+        <button type="button" onclick="window.location.href = window.location.href.split('?')[0]"
+          class="bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow transition">
+          ← Go to My Dashboard
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. HOSPITAL DASHBOARD (NO CURRENCY ₹ FIGURES — PERCENTAGE PROGRESS BAR ONLY) -->
+  <section id="hospitalSection" class="hidden max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+    <div id="hospDeadlineBanner" class="hidden rounded-2xl border-2 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <span class="text-[11px] font-extrabold uppercase tracking-wider block">⏳ Submission Target Deadline / अंतिम समय सीमा</span>
+        <p id="hospDeadlineDateText" class="text-xs sm:text-sm font-bold mt-0.5"></p>
+      </div>
+      <div class="bg-slate-900 text-white px-4 py-2 rounded-xl font-mono text-sm sm:text-base font-extrabold tracking-wide text-center shadow-inner"
+           data-countdown="" id="hospLiveTimerBox">Calculating...</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-extrabold bg-red-600 text-white px-2.5 py-0.5 rounded" id="hospIdLabel"></span>
+            <span class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full" id="hospStageBadge"></span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1" id="hospNameTitle"></h2>
+          <p class="text-xs text-slate-500" id="hospCityLabel"></p>
+        </div>
+        <div class="text-left sm:text-right">
+          <div class="text-2xl font-black text-emerald-600" id="hospPercentText">0%</div>
+          <div class="text-[11px] font-semibold text-slate-500" id="hospCountSummary">0 of 0 Completed</div>
+        </div>
+      </div>
+
+      <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+        <div id="hospProgressBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <!-- COMPACT DUAL METER (PERCENTAGE ONLY FOR HOSPITAL VIEW) -->
+      <div id="hospDualMeterBox" class="pt-2 border-t border-slate-100 space-y-2"></div>
+
+      <div id="hospPaymentBar" class="hidden pt-2 space-y-2">
+        <div id="hospPaymentWarningBanner" class="hidden bg-red-50 border border-red-300 text-red-800 text-xs font-bold p-3 rounded-xl"></div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">📊 Stage-Wise Document Progress (Click a Stage to Filter):</span>
+          <select id="hospStageDropdown" onchange="hospStageFilter=this.value; renderHospitalDashboard();"
+            class="text-xs font-bold border border-slate-300 rounded-xl px-3 py-1.5 bg-slate-50 outline-none focus:border-red-500">
+            <option value="ALL">All Stages</option>
+            <option value="1. Kickoff Docs">1. Kickoff Docs</option>
+            <option value="2. Desktop NC">2. Desktop NC</option>
+            <option value="3. Audit Prep">3. Audit Prep</option>
+            <option value="4. Onsite NC">4. Onsite NC</option>
+            <option value="5. Final Clearance">5. Final Clearance</option>
+            <option value="Certified">✓ Certified</option>
+            <option value="Dropped project">✕ Dropped Project</option>
+          </select>
+        </div>
+        <div id="hospStageSummaryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <div id="hospNcList" class="space-y-4"></div>
+  </section>
+
+  <!-- 2B. DIRECT / GROUP HOSPITAL VIEW (?hosp=HOSP-xxx) — WORK-ONLY WHEN PUBLIC -->
+  <section id="opsHospitalViewSection" class="hidden max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="opsViewHospId" class="font-mono text-xs font-extrabold bg-red-600 text-white px-2.5 py-0.5 rounded"></span>
+            <span id="opsViewAssociateBadge" class="hidden text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full"></span>
+            <span id="opsViewStageBadge" class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full"></span>
+            <span id="opsViewPayBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <h2 id="opsViewHospName" class="text-xl sm:text-2xl font-black text-slate-900 mt-1"></h2>
+          <p id="opsViewDeadlineText" class="text-xs font-semibold text-slate-500 mt-0.5"></p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="opsViewTimerBox" data-countdown="" class="hidden bg-slate-900 text-emerald-300 px-3.5 py-2 rounded-xl font-mono text-xs sm:text-sm font-extrabold">Calculating...</div>
+          <div class="text-right">
+            <div id="opsViewPercent" class="text-2xl font-black text-emerald-600">0%</div>
+            <div id="opsViewSummary" class="text-[11px] font-semibold text-slate-500">0 / 0 Approved</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPACT DUAL METER (WORK ONLY WHEN PUBLIC; FULL PAYMENT WHEN ADMIN/ASSOCIATE) -->
+      <div id="opsViewDualMeterBox" class="pt-2 border-t border-slate-100 space-y-2"></div>
+
+      <!-- HOSPITAL AGREEMENT SECTION (ADMIN & ASSIGNED ASSOCIATE ONLY) -->
+      <div id="opsViewAgreementBox" class="hidden bg-indigo-50/70 border border-indigo-300 rounded-xl p-3.5 space-y-2.5"></div>
+
+      <!-- CUMULATIVE PAYMENT ENTRY BOX (ADMIN & ASSIGNED ASSOCIATE ONLY) -->
+      <div id="opsViewAssocPaymentBox" class="hidden bg-amber-50/70 border border-amber-300 rounded-xl p-3 space-y-2"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+        <div class="flex flex-wrap gap-2">
+          <a id="opsViewDriveBtn" href="#" target="_blank"
+            class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm inline-flex items-center gap-1.5 transition">
+            📁 Open Google Drive Folder ↗
+          </a>
+          <button type="button" onclick="downloadOpsHospitalCsv()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm inline-flex items-center gap-1.5 transition">
+            📥 Download CSV
+          </button>
+          <button type="button" onclick="copyWorkOnlyGroupLink(opsPublicViewData.hospital && opsPublicViewData.hospital.userId, opsPublicViewData.hospital && opsPublicViewData.hospital.hospitalName)"
+            class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm inline-flex items-center gap-1.5 transition">
+            📋 Copy Group Link (Work Only)
+          </button>
+        </div>
+
+        <div id="opsAuthStatusBox">
+          <button type="button" onclick="openOpsAuthModal()"
+            class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition">
+            🔐 Team Login (Umbrella Staff)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="opsViewNcList" class="space-y-4"></div>
+  </section>
+
+  <!-- 3. ADMIN / OPS / ASSOCIATE DASHBOARD -->
+  <section id="adminSection" class="hidden max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+        <div>
+          <h2 id="adminHeaderTitle" class="text-xl font-black text-slate-900">UDCP — Super Admin Control Center</h2>
+          <p id="adminHeaderSub" class="text-xs text-slate-500">Stage-wise Compliance, Cumulative Payments & <strong>Business Analytics</strong></p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="refreshAdminData()" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl">↻ Refresh</button>
+          <div class="text-right">
+            <span class="text-2xl font-black text-emerald-600" id="adminPercentText">0%</span>
+            <p class="text-[11px] text-slate-500" id="adminStatsText">0 / 0 Approved</p>
+          </div>
+        </div>
+      </div>
+      <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+        <div id="adminProgressBar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- PENDING ASSOCIATE PAYMENT APPROVALS QUEUE (SUPER ADMIN ONLY) -->
+    <div id="adminPendingPaymentsBox" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"></div>
+
+    <div id="credShareBox" class="hidden bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-5 shadow-md">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-block px-2.5 py-0.5 bg-emerald-600 text-white text-[11px] font-bold rounded-full">✓ SAVED IN UDCP & LOGIN READY</span>
+          <h3 class="text-lg font-extrabold text-slate-900" id="shareHospName"></h3>
+          <div class="text-xs sm:text-sm text-slate-700 space-y-0.5 font-medium">
+            <p><strong>Hospital Login Link:</strong> <span id="sharePortalLink" class="text-blue-700 underline break-all"></span></p>
+            <p><strong>User ID:</strong> <span id="shareUserId" class="font-mono font-bold bg-white px-2 py-0.5 rounded border"></span> &nbsp;|&nbsp; <strong>Password:</strong> <span id="sharePass" class="font-mono font-bold bg-white px-2 py-0.5 rounded border"></span></p>
+            <p id="shareDeadlineLine" class="hidden text-red-700 font-bold"></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="shareOpenPortalBtn" type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">👁 Open Hospital Portal</button>
+          <button type="button" onclick="copyShareMessage()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">📋 Copy Login for WhatsApp</button>
+          <button type="button" onclick="document.getElementById('credShareBox').classList.add('hidden')" class="bg-white border border-slate-300 text-slate-600 text-xs font-semibold px-3 py-2.5 rounded-xl">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      <button type="button" id="mainTabAssign" onclick="switchAdminMainTab('assign')" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white shadow-sm">
+        1. Assign Stage Docs & Verify Proofs
+      </button>
+      <button type="button" id="mainTabLogins" onclick="switchAdminMainTab('logins')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">
+        2. Hospital Master Cards, Filters & Milestones
+      </button>
+      <button type="button" id="mainTabExpenses" onclick="switchAdminMainTab('expenses')" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">
+        3. 💸 Expenses & Monthly Ledger
+      </button>
+      <button type="button" id="mainTabAnalytics" onclick="switchAdminMainTab('analytics')" class="hidden px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-amber-300 shadow-sm">
+        4. 📊 Business Analytics & Partnership Amount
+      </button>
+    </div>
+
+    <!-- TAB 1: ASSIGN & VERIFY -->
+    <div id="adminAssignView" class="space-y-6">
+      <div id="superAdminAssignBox" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h3 class="font-bold text-slate-900 text-base">Assign Stage Requirements / Compliance Docs</h3>
+          <div class="flex flex-wrap bg-slate-100 p-1 rounded-xl text-xs font-bold gap-1">
+            <button type="button" id="tabTemplateBtn" onclick="switchEntryMode('template')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white shadow-sm">⚡ Ready-Made Checklist</button>
+            <button type="button" id="tabBulkBtn" onclick="switchEntryMode('bulk')" class="px-3 py-1.5 rounded-lg text-slate-700">Copy-Paste & Fetch (NCs)</button>
+            <button type="button" id="tabSingleBtn" onclick="switchEntryMode('single')" class="px-3 py-1.5 rounded-lg text-slate-700">One-by-One Entry</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <label class="block text-xs font-bold text-slate-700">1. Select Hospital *</label>
+              <select id="hospDropdownStageFilter" onchange="filterHospitalDropdown()"
+                class="text-[11px] font-extrabold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer">
+                <option value="ALL">All Stages</option>
+                <option value="1. Kickoff Docs">1. Kickoff</option>
+                <option value="2. Desktop NC">2. DA NC</option>
+                <option value="3. Audit Prep">3. Audit Prep</option>
+                <option value="4. Onsite NC">4. OA NC</option>
+                <option value="5. Final Clearance">5. Final Clear.</option>
+                <option value="Certified">✓ Certified</option>
+                <option value="Dropped project">✕ Dropped Project</option>
+              </select>
+            </div>
+            <div>
+              <input id="hospSearchBox" type="text" oninput="filterHospitalDropdown()" placeholder="🔍 Type hospital name to filter..."
+                class="w-full px-3.5 py-2 rounded-t-xl border border-b-0 border-slate-300 bg-slate-50 text-xs font-medium focus:bg-white focus:ring-2 focus:ring-red-500 outline-none" />
+              <select id="adminHospSelect" onchange="toggleNewHospitalInput()"
+                class="w-full px-3 py-2.5 rounded-b-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-red-500 outline-none font-semibold">
+              </select>
+            </div>
+          </div>
+
+          <div class="md:col-span-3 space-y-1.5">
+            <label class="block text-xs font-bold text-slate-700">2. Project Stage / Status *</label>
+            <select id="assignStageSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-amber-50/60 focus:ring-2 focus:ring-red-500 outline-none font-bold text-slate-900">
+              <option value="1. Kickoff Docs">1. Kickoff Docs</option>
+              <option value="2. Desktop NC">2. Desktop NC</option>
+              <option value="3. Audit Prep">3. Audit Prep</option>
+              <option value="4. Onsite NC">4. Onsite NC</option>
+              <option value="5. Final Clearance">5. Final Clearance</option>
+              <option value="Certified">✓ Certified</option>
+              <option value="Dropped project">✕ Dropped Project</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-3 space-y-1.5">
+            <label class="block text-xs font-bold text-slate-700">3. Target Date & Time</label>
+            <input id="assignDeadlineInput" type="datetime-local" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-red-500 outline-none font-medium" />
+          </div>
+
+          <div class="md:col-span-2 space-y-1.5">
+            <label class="block text-xs font-bold text-slate-700">4. Associate</label>
+            <select id="assignAssociateSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-red-500 outline-none font-semibold">
+              <option value="">-- Select --</option>
+            </select>
+            <p id="detectedAssocHint" class="text-[10px] text-emerald-700 font-bold truncate">Assign on the go</p>
+          </div>
+
+          <div id="newHospFields" class="hidden md:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-red-50/60 p-3 rounded-xl border border-red-200">
+            <div>
+              <label class="block text-xs font-bold text-red-600 mb-1">New Hospital Name *</label>
+              <input id="newHospNameInput" type="text" placeholder="Enter Hospital Name" class="w-full px-3 py-2 rounded-xl border border-red-300 bg-white text-sm uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">City</label>
+              <input id="newHospCityInput" type="text" placeholder="e.g. KANPUR" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm uppercase" />
+            </div>
+          </div>
+        </div>
+
+        <div id="templateChecklistBox" class="bg-amber-50/50 border border-amber-300 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="tmplStage1Tab" onclick="loadReadyMadeTemplate('STAGE_1')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-amber-300 shadow-sm transition">📋 Stage 1: Kickoff Docs</button>
+              <button type="button" id="tmplStage3Tab" onclick="loadReadyMadeTemplate('STAGE_3')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">🏥 Stage 3: Audit Prep</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="tmplSearchInput" type="text" oninput="renderTemplateChecklistItems()" placeholder="🔍 Filter checklist items..." class="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white outline-none focus:border-red-500" />
+              <button type="button" onclick="toggleAllTemplateItems(true)" class="text-xs font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-xl">☑️ Select All</button>
+              <button type="button" onclick="toggleAllTemplateItems(false)" class="text-xs font-bold bg-white text-slate-700 border border-slate-300 px-3 py-1.5 rounded-xl">☐ Clear All</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-600">
+            <span>Selected items will be assigned as <strong>Pending</strong>:</span>
+            <span class="font-extrabold text-slate-900"><span id="tmplTickedCount">0</span> Items Selected</span>
+          </div>
+          <div id="tmplChecklistContainer" class="max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl divide-y divide-slate-100"></div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <span id="tmplDuplicateSummary" class="text-[11px] font-semibold text-slate-500"></span>
+            <button type="button" onclick="pushReadyMadeTemplateToHospital()" class="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-md transition">✓ Push Checklist to Selected Hospital & Sync UDCP</button>
+          </div>
+        </div>
+
+        <div id="bulkNcBox" class="hidden bg-slate-50 border border-dashed border-slate-300 rounded-xl p-5 text-center space-y-3">
+          <p class="text-xs text-slate-700">Paste items into the Input Sheet and click Fetch.</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <a id="openInputSheetLink" href="#" target="_blank" class="text-xs font-bold bg-white border border-slate-300 text-slate-800 px-4 py-2.5 rounded-xl shadow-sm">📄 Step 1: Open Input Sheet ↗</a>
+            <button type="button" onclick="fetchFromInputSheet()" class="text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-xl shadow">⚡ Step 2: Fetch Pasted Items</button>
+          </div>
+        </div>
+
+        <div id="singleNcForm" class="hidden grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Sr No</label>
+            <input id="ncSrInput" type="text" placeholder="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Requirement / Corrective Action Evidence *</label>
+            <input id="ncActionInput" type="text" placeholder="Requirement details..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="md:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Optional Simplified Note</label>
+            <input id="ncSimpleNoteInput" type="text" placeholder="Guidance note..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="md:col-span-12 flex justify-end">
+            <button type="button" onclick="submitSingleNC(event)" class="bg-red-600 hover:bg-red-700 text-white font-bold text-sm px-6 py-2.5 rounded-xl shadow">+ Add Item & Generate Login</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 class="font-bold text-slate-900 text-base">Stage Requirements & Evidence Verification</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="adminSearchInput" type="text" oninput="renderAdminTable()" placeholder="Search hospital or keyword..." class="text-xs border border-slate-300 rounded-lg px-3 py-1.5 bg-white outline-none focus:border-red-500" />
+            <select id="adminFilterHosp" onchange="onFilterHospChange()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold">
+              <option value="ALL">All Hospitals</option>
+            </select>
+            <select id="adminFilterStage" onchange="renderAdminTable()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold">
+              <option value="ALL">All Stages</option>
+              <option value="1. Kickoff Docs">1. Kickoff Docs</option>
+              <option value="2. Desktop NC">2. Desktop NC</option>
+              <option value="3. Audit Prep">3. Audit Prep</option>
+              <option value="4. Onsite NC">4. Onsite NC</option>
+              <option value="5. Final Clearance">5. Final Clearance</option>
+              <option value="Certified">✓ Certified</option>
+              <option value="Dropped project">✕ Dropped Project</option>
+            </select>
+            <a id="filterDriveLinkBtn" href="#" target="_blank" class="hidden text-xs font-bold bg-blue-600 text-white px-3 py-1.5 rounded-lg">📁 Drive Folder ↗</a>
+            <button id="filterOpenPortalBtn" type="button" onclick="openSelectedFilterHospitalPortal()" class="hidden text-xs font-bold bg-slate-900 text-white px-3 py-1.5 rounded-lg">👁 Open Hospital Portal</button>
+            <select id="adminFilterStatus" onchange="renderAdminTable()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="ALL">All Statuses</option>
+              <option value="Submitted">Submitted (Review)</option>
+              <option value="Unable to Provide">Unable to Provide</option>
+              <option value="Pending">Pending</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Approved">Approved</option>
+            </select>
+          </div>
+        </div>
+        <div id="adminNcTableContainer" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: HOSPITAL MASTER DIRECTORY -->
+    <div id="adminLoginsView" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 pb-20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Hospital Master Directory</h3>
+          <p id="dirSubHeaderText" class="text-xs text-slate-500">Edit hospitals inline (including Per-Hospital Partnership %) and click <strong>Save & Sync All</strong></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-extrabold border border-slate-200">
+            <button type="button" id="dirViewCardBtn" onclick="switchDirectoryViewMode('card')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white shadow-sm">📇 Card View</button>
+            <button type="button" id="dirViewGridBtn" onclick="switchDirectoryViewMode('grid')" class="px-3 py-1.5 rounded-lg text-slate-700">📊 Excel Bulk Grid</button>
+          </div>
+          <select id="directoryAssocFilter" onchange="dirPage=1; renderActiveLoginsDirectory()" class="text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold">
+            <option value="ALL">All Associates</option>
+          </select>
+          <input id="directorySearchInput" type="text" oninput="dirPage=1; renderActiveLoginsDirectory()" placeholder="🔍 Search hospital name / ID..." class="text-xs border border-slate-300 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white outline-none focus:border-red-500" />
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-1 pb-2 border-b border-slate-100">
+        <div id="smartFilterChipsBar" class="flex flex-wrap gap-2"></div>
+        <div id="stageFilterChipsBar" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+      </div>
+
+      <div id="bulkBatchToolbar" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 bg-white px-3 py-1.5 rounded-xl border border-amber-300 cursor-pointer">
+            <input id="bulkSelectAllPageChk" type="checkbox" onchange="toggleSelectAllOnPage(this.checked)" class="w-4 h-4 rounded text-red-600" />
+            <span>Select Page (<span id="selectedHospCountBadge">0</span> Selected)</span>
+          </label>
+          <select id="batchAssocInput" class="text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+            <option value="__KEEP__">Associate (No Change)</option>
+          </select>
+          <select id="batchStageInput" class="text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+            <option value="__KEEP__">Stage / Status (No Change)</option>
+            <option value="1. Kickoff Docs">1. Kickoff Docs</option>
+            <option value="2. Desktop NC">2. Desktop NC</option>
+            <option value="3. Audit Prep">3. Audit Prep</option>
+            <option value="4. Onsite NC">4. Onsite NC</option>
+            <option value="5. Final Clearance">5. Final Clearance</option>
+            <option value="Certified">✓ Certified</option>
+            <option value="Dropped project">✕ Dropped Project</option>
+          </select>
+          <input id="batchFeeInput" type="number" placeholder="Total Fee ₹" class="w-28 text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white" />
+          <input id="batchCommInput" type="number" min="0" max="50" placeholder="Partnership % (0-50)" class="w-28 text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white" />
+          <select id="batchLockInput" class="text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+            <option value="__KEEP__">Payment Lock (No Change)</option>
+            <option value="SOFT">SOFT</option>
+            <option value="STRICT">STRICT</option>
+          </select>
+        </div>
+        <button type="button" onclick="applyBatchToSelected()" class="bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold px-4 py-2 rounded-xl shadow">⚡ Apply to Selected Rows</button>
+      </div>
+
+      <div id="activeHospListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div id="excelBulkGridWrapper" class="hidden overflow-x-auto border border-slate-200 rounded-2xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+            <tr>
+              <th class="p-2.5 w-8 text-center">✓</th>
+              <th class="p-2.5 min-w-[190px]">Hospital Name & Status</th>
+              <th class="p-2.5 min-w-[125px]">Associate</th>
+              <th class="p-2.5 min-w-[140px]">Active Stage</th>
+              <th class="p-2.5 min-w-[155px]">Target Deadline</th>
+              <th class="p-2.5 min-w-[105px]">Total Fee (₹)</th>
+              <th class="p-2.5 min-w-[115px]">Actual Paid (₹)</th>
+              <th class="p-2.5 min-w-[95px]">Partnership %</th>
+              <th class="p-2.5 min-w-[100px]">Payment Lock</th>
+              <th class="p-2.5 text-right">Quick Links</th>
+            </tr>
+          </thead>
+          <tbody id="excelBulkGridBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+
+      <div id="dirPaginationBar" class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-600"></div>
+    </div>
+
+    <!-- TAB 3: EXPENSES & PERSONAL MONTHLY LEDGER -->
+    <div id="adminExpensesView" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="expenseTabTitle" class="font-bold text-slate-900 text-base">💸 Expense Entry & Monthly Ledger</h3>
+          <p id="expenseTabSub" class="text-xs text-slate-500">Strict Personal Privacy: Team members see ONLY their own expenses. Super Admin sees all.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="expFilterPerson" onchange="renderExpensesTab()" class="hidden text-xs font-bold border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
+            <option value="ALL">All Team Members</option>
+          </select>
+          <select id="expFilterMonth" onchange="renderExpensesTab()" class="text-xs font-bold border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
+            <option value="ALL">All Months</option>
+          </select>
+          <select id="expFilterCategory" onchange="renderExpensesTab()" class="text-xs font-bold border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
+            <option value="ALL">All Categories</option>
+            <option value="Travelling">Travelling</option>
+            <option value="Fooding">Fooding</option>
+            <option value="Accommodation">Accommodation</option>
+            <option value="Salary">Salary</option>
+            <option value="Associate Commission">Partnership Payout</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-black text-slate-900 uppercase tracking-wide">+ Add New Expense Entry (Backed up to Google Sheet)</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Date *</label>
+            <input id="expDateInput" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Category *</label>
+            <select id="expCategorySelect" onchange="onExpenseCategoryChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"></select>
+          </div>
+          <div id="expOtherDetailBox" class="hidden md:col-span-3">
+            <label class="block text-[11px] font-bold text-red-700 mb-1">Specify Other Expense *</label>
+            <input id="expOtherDetailInput" type="text" placeholder="e.g. Toll, Printing, Courier..." class="w-full px-3 py-2 rounded-xl border border-red-300 bg-white text-xs font-semibold" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹) *</label>
+            <input id="expAmountInput" type="number" min="1" placeholder="₹ Amount" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Hospital (Optional)</label>
+            <select id="expHospitalSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+              <option value="">-- General / Office --</option>
+            </select>
+          </div>
+          <div id="expAdminStaffCol" class="hidden md:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Staff / Associate (Optional)</label>
+            <input id="expAssocNameInput" type="text" placeholder="e.g. Kunal / Himanshu" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Note / Description</label>
+            <input id="expNoteInput" type="text" placeholder="e.g. Kanpur to Karnal train ticket..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          </div>
+          <div class="md:col-span-3 flex justify-end">
+            <button type="button" onclick="submitNewExpense()" class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl shadow">✓ Save Expense</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="expenseSummaryCards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+
+      <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+            <tr>
+              <th class="p-2.5">Date</th>
+              <th class="p-2.5">Person</th>
+              <th class="p-2.5">Category</th>
+              <th class="p-2.5">Hospital / Linked</th>
+              <th class="p-2.5">Note</th>
+              <th class="p-2.5 text-right">Amount (₹)</th>
+              <th class="p-2.5 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="expenseLedgerBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: ROLE-SCOPED BUSINESS ANALYTICS (ADMIN = FULL BI; ASSOCIATE = OWN ASSIGNED DATA ONLY) -->
+    <div id="adminAnalyticsView" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="analyticsHeaderTitle" class="font-black text-slate-900 text-base">📊 Business Intelligence, Accountancy & ROI Suite</h3>
+            <p id="analyticsHeaderSub" class="text-xs text-slate-500">Filter by Date Range, Hospital, Associate, Stage, or Payment Status (Others excluded from analytics)</p>
+          </div>
+          <button type="button" onclick="resetAnalyticsFilters()" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl">Reset Filters</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">From Date</label>
+            <input id="anaFromDate" type="date" onchange="renderAdminAnalytics()" class="w-full text-xs font-semibold border border-slate-300 rounded-xl px-2.5 py-2 bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">To Date</label>
+            <input id="anaToDate" type="date" onchange="renderAdminAnalytics()" class="w-full text-xs font-semibold border border-slate-300 rounded-xl px-2.5 py-2 bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Hospital</label>
+            <select id="anaHospFilter" onchange="renderAdminAnalytics()" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-2 bg-white">
+              <option value="ALL">All Hospitals</option>
+            </select>
+          </div>
+          <div id="anaAssocFilterWrap">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Associate</label>
+            <select id="anaAssocFilter" onchange="renderAdminAnalytics()" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-2 bg-white">
+              <option value="ALL">All Associates</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Stage / Status</label>
+            <select id="anaStageFilter" onchange="renderAdminAnalytics()" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-2 bg-white">
+              <option value="ALL">All Stages</option>
+              <option value="1. Kickoff Docs">1. Kickoff Docs</option>
+              <option value="2. Desktop NC">2. Desktop NC</option>
+              <option value="3. Audit Prep">3. Audit Prep</option>
+              <option value="4. Onsite NC">4. Onsite NC</option>
+              <option value="5. Final Clearance">5. Final Clearance</option>
+              <option value="Certified">✓ Certified</option>
+              <option value="Dropped project">✕ Dropped Project</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Payment Status</label>
+            <select id="anaPayStatusFilter" onchange="renderAdminAnalytics()" class="w-full text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-2 bg-white">
+              <option value="ALL">All Payments</option>
+              <option value="BEHIND">Milestone Payment Pending</option>
+              <option value="DUE">Has Balance Due</option>
+              <option value="FULL">100% Paid</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Financial KPIs -->
+      <div id="analyticsPrimaryKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Admin-Only Advanced Accountancy KPIs & Charts -->
+      <div id="adminOnlyAnalyticsBlock" class="space-y-6">
+        <div id="analyticsAdvancedKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-xs font-black text-slate-800 uppercase mb-3">1. Cash Flow: Revenue vs. Expenses vs. Net Profit</h4>
+            <div class="h-60"><canvas id="chartRevExpProfit"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-xs font-black text-slate-800 uppercase mb-3">2. Revenue Mix: Consultancy Fee vs. Other Work</h4>
+            <div class="h-60"><canvas id="chartRevenueMix"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-xs font-black text-slate-800 uppercase mb-3">3. Expense Breakdown by Category</h4>
+            <div class="h-60"><canvas id="chartExpenseCat"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-xs font-black text-slate-800 uppercase mb-3">4. Month-on-Month (MoM) Expense Trend</h4>
+            <div class="h-60"><canvas id="chartMomTrend"></canvas></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h4 class="font-black text-slate-900 text-sm">🤝 Associate Performance & Per-Hospital Partnership Summary (Consultancy Fee Only)</h4>
+            <p class="text-xs text-slate-500">Partnership Amount is summed from each hospital's individual % (0–50%) set in Master Cards / Excel Bulk Grid.</p>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th class="p-2.5">Associate</th>
+                  <th class="p-2.5 text-center">Hospitals</th>
+                  <th class="p-2.5 text-right">Consultancy Paid (₹)</th>
+                  <th class="p-2.5 text-right">Consultancy Due (₹)</th>
+                  <th class="p-2.5 text-right">Partnership Amount (₹)</th>
+                  <th class="p-2.5 text-right">Field Expenses (₹)</th>
+                  <th class="p-2.5 text-right">Net Contribution (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="associateAnalyticsTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Associate-Only Hospital-wise Consultancy & Commission Breakdown -->
+      <div id="associateOnlyAnalyticsBlock" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <h4 class="font-black text-slate-900 text-sm">🏥 My Assigned Hospitals — Consultancy Fee & Partnership Breakdown</h4>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+              <tr>
+                <th class="p-2.5">Hospital</th>
+                <th class="p-2.5">Stage</th>
+                <th class="p-2.5 text-right">Total Fee (₹)</th>
+                <th class="p-2.5 text-right">Paid (₹)</th>
+                <th class="p-2.5 text-right">Balance Due (₹)</th>
+                <th class="p-2.5 text-center">Partnership %</th>
+                <th class="p-2.5 text-right">My Partnership Amt (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="associateOwnHospTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="stickyBulkSaveBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-3xl bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border-2 border-amber-400 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></span>
+        <span class="text-xs sm:text-sm font-extrabold"><span id="dirtyCountText" class="text-amber-300">0</span> Hospital(s) Modified</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="discardBulkChanges()" class="text-xs font-bold bg-white/10 hover:bg-white/20 text-slate-200 px-3 py-2 rounded-xl">Discard</button>
+        <button type="button" onclick="saveAndSyncAllBulk()" class="text-xs sm:text-sm font-black bg-emerald-500 hover:bg-emerald-600 text-slate-950 px-5 py-2 rounded-xl shadow-lg">✓ Save & Sync All (<span id="dirtyBtnCount">0</span>)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODALS -->
+  <div id="evidenceModal" class="hidden fixed inset-0 bg-slate-900/80 z-40 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 umbrella-gradient text-white flex items-center justify-between border-b-2 border-amber-400">
+        <div>
+          <span id="modalNcTag" class="text-[11px] font-bold text-amber-300 uppercase"></span>
+          <h3 class="font-bold text-sm sm:text-base">Add Photos / Scans / PDFs or Written Response</h3>
+        </div>
+        <button type="button" onclick="closeEvidenceModal()" class="text-white/80 hover:text-white text-xl font-bold px-2">&times;</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+          <button type="button" id="modeCamBtn" onclick="setCaptureMode('camera')" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm">📸 Live Camera</button>
+          <button type="button" id="modeFileBtn" onclick="setCaptureMode('file')" class="py-2 rounded-lg text-slate-600">📁 Add Photo / PDF</button>
+        </div>
+        <div id="cameraViewBox" class="space-y-3">
+          <div class="relative bg-black rounded-xl overflow-hidden aspect-[4/3] flex items-center justify-center">
+            <video id="cameraVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+            <button type="button" onclick="flipCamera()" class="absolute top-3 right-3 bg-slate-900/75 text-white text-xs font-bold px-3 py-1.5 rounded-full">🔄 Flip</button>
+            <div id="gpsLiveBadge" class="absolute bottom-2 left-2 bg-black/70 text-emerald-300 text-[10px] font-mono px-2 py-1 rounded">📍 Detecting GPS...</div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"><input id="camDocScanToggle" type="checkbox" class="w-4 h-4" /><span>📄 Clean B&W Scan</span></label>
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"><input id="camGpsStampToggle" type="checkbox" checked class="w-4 h-4" /><span>📍 GPS & Time Stamp</span></label>
+          </div>
+          <button type="button" onclick="captureAndQueuePhoto()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl shadow text-sm">+ Capture & Add to PDF Queue</button>
+        </div>
+        <div id="fileUploadBox" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"><input id="fileDocScanToggle" type="checkbox" class="w-4 h-4" /><span>📄 Apply B&W Scan</span></label>
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"><input id="fileGpsStampToggle" type="checkbox" checked class="w-4 h-4" /><span>📍 GPS & Time Stamp</span></label>
+          </div>
+          <label class="block border-2 border-dashed border-slate-300 hover:border-red-500 rounded-xl p-6 text-center cursor-pointer">
+            <span class="text-2xl block mb-1">📑</span>
+            <span class="text-xs font-bold text-slate-700 block">Select Multiple Images or PDFs to Merge</span>
+            <input id="proofFileInput" type="file" accept="image/*,application/pdf" multiple onchange="handleQueueFilesSelect(event)" class="hidden" />
+          </label>
+        </div>
+        <div class="border-t border-slate-200 pt-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-800">Attached Items (<span id="queueCount">0</span>)</span>
+            <span class="text-[11px] text-slate-500">Previous uploads stay safe in history</span>
+          </div>
+          <div id="evidenceQueueList" class="max-h-36 overflow-y-auto space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs"></div>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-xs font-extrabold text-slate-700">📝 Written Response / Short Remark <span class="text-slate-400 font-semibold">(Can also submit without attaching a file)</span></label>
+          <input id="uploadShortRemarkInput" type="text" maxlength="240" oninput="renderQueueUI()" placeholder="Write remark or response here..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-slate-50 focus:bg-white focus:border-red-500 outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="submitTextOnlyBtn" type="button" onclick="submitRemarkOnlyWithoutFile()" disabled class="bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-amber-300 font-bold py-3 rounded-xl shadow text-xs">✍️ Submit Remark Only (No File)</button>
+          <button id="submitMergedBtn" type="button" onclick="mergeAndUploadFinalPDF()" disabled class="bg-emerald-600 disabled:bg-slate-300 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow text-xs">✓ Merge All & Submit Final PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL PAYMENT HISTORY LOG MODAL (CONSULTANCY + OTHER WORK + OTHERS) -->
+  <div id="paymentLogModal" class="hidden fixed inset-0 bg-slate-900/75 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 id="paymentLogModalTitle" class="font-black text-slate-900 text-base">🧾 Payment History Log</h3>
+        <button type="button" onclick="document.getElementById('paymentLogModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <div id="paymentLogModalBody" class="max-h-96 overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="unableModal" class="hidden fixed inset-0 bg-slate-900/75 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-slate-900 text-base">Unable to Provide / देने में असमर्थ</h3>
+        <button type="button" onclick="document.getElementById('unableModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <textarea id="unableReasonInput" rows="3" placeholder="Reason..." class="w-full p-3 rounded-xl border border-slate-300 text-sm outline-none focus:border-red-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('unableModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border text-xs font-bold text-slate-600">Cancel</button>
+        <button type="button" onclick="submitUnableResponse()" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow">Submit Response</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="opsAuthModal" class="hidden fixed inset-0 bg-slate-900/75 z-40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-slate-900 text-base">🔐 Staff / Associate Verification</h3>
+        <button type="button" onclick="document.getElementById('opsAuthModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-[11px] text-slate-500">Login with your registered Mobile Number & Password to unlock Upload, Payment Entry, Agreement Upload, or Approve/Reject controls.</p>
+      <div class="space-y-3">
+        <input id="opsModalMobile" type="text" placeholder="Registered Mobile Number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-red-500" />
+        <input id="opsModalPass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter') submitOpsModalLogin()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-red-500" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('opsAuthModal').classList.add('hidden')" class="px-4 py-2 rounded-xl border text-xs font-bold text-slate-600">Cancel</button>
+        <button type="button" onclick="submitOpsModalLogin()" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow">Unlock Controls</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="workCanvas" class="hidden"></canvas>
+
+  <!-- MODULAR SCRIPTS -->
+  <script src="./finance.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
